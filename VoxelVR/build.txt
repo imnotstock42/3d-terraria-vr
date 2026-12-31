@@ -1,0 +1,10 @@
+displayName = 3D Terraria VR (test)
+author = NormalPixelArt
+version = 0.9.1
+modReferences = TerraVoxel
+sortAfter = TerraVoxel, SilkyUIFramework, ImproveGame, QualityOfLife3D, ThreeDTweaks
+side = NoSync
+hideCode = false
+hideResources = false
+includeSource = true
+buildIgnore = *.csproj, *.user, obj\*, bin\*, .vs\*, Properties\*

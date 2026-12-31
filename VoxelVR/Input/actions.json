@@ -1,0 +1,116 @@
+{
+  "default_bindings": [
+    {
+      "controller_type": "oculus_touch",
+      "binding_url": "bindings_oculus_touch.json"
+    }
+  ],
+  "actions": [
+    {
+      "name": "/actions/play/in/attack",
+      "type": "boolean",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/play/in/use",
+      "type": "boolean",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/play/in/jump",
+      "type": "boolean",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/play/in/inventory",
+      "type": "boolean",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/play/in/map",
+      "type": "boolean",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/play/in/heal",
+      "type": "boolean",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/play/in/grapple",
+      "type": "boolean",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/play/in/crouch",
+      "type": "boolean",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/play/in/dash",
+      "type": "boolean",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/play/in/mount",
+      "type": "boolean",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/play/in/move",
+      "type": "vector2",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/play/in/turn",
+      "type": "vector2",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/play/in/hand_left",
+      "type": "pose",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/play/in/hand_right",
+      "type": "pose",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/play/out/buzz_left",
+      "type": "vibration"
+    },
+    {
+      "name": "/actions/play/out/buzz_right",
+      "type": "vibration"
+    }
+  ],
+  "action_sets": [
+    {
+      "name": "/actions/play",
+      "usage": "leftright"
+    }
+  ],
+  "localization": [
+    {
+      "language_tag": "en_US",
+      "/actions/play": "Playing",
+      "/actions/play/in/attack": "Attack, mine, click",
+      "/actions/play/in/use": "Interact, right click",
+      "/actions/play/in/jump": "Jump",
+      "/actions/play/in/inventory": "Inventory",
+      "/actions/play/in/map": "Full map",
+      "/actions/play/in/heal": "Quick heal",
+      "/actions/play/in/grapple": "Grappling hook",
+      "/actions/play/in/crouch": "Crouch",
+      "/actions/play/in/dash": "Dash",
+      "/actions/play/in/mount": "Mount",
+      "/actions/play/in/move": "Walk",
+      "/actions/play/in/turn": "Turn and change item",
+      "/actions/play/in/hand_left": "Left hand",
+      "/actions/play/in/hand_right": "Right hand",
+      "/actions/play/out/buzz_left": "Left vibration",
+      "/actions/play/out/buzz_right": "Right vibration"
+    }
+  ]
+}

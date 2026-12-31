@@ -1,0 +1,7 @@
+* text=auto
+*.zip binary
+*.unitypackage binary
+*.tmod binary
+*.dll binary
+*.fxb binary
+*.png binary

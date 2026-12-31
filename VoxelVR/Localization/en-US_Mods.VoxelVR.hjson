@@ -1,0 +1,97 @@
+Keybinds: {
+	ToggleHeadset.DisplayName: Toggle VR headset
+	ToggleStereo.DisplayName: Toggle stereo view (monitor)
+	Recentre.DisplayName: Recentre VR view
+	PlaceMirror.DisplayName: Put up or take down a mirror
+}
+
+Configs: {
+	VRConfig: {
+		DisplayName: VR settings
+
+		EyeDistanceMm: {
+			Label: Eye distance (mm)
+			Tooltip: Distance between your eyes for the monitor view. A headset uses its own setting.
+		}
+
+		BlocksPerMetre: {
+			Label: Blocks per metre
+			Tooltip: Higher makes the world feel smaller and the 3D stronger. Lower does the opposite.
+		}
+
+		SwapEyes: {
+			Label: Swap eyes
+			Tooltip: Turn on to view the two pictures cross-eyed.
+		}
+
+		HeadsetResolution: {
+			Label: Headset resolution (%)
+			Tooltip: Share of the size SteamVR asks for. Lower it if VR stutters.
+		}
+
+		PanelWidth: {
+			Label: Interface width (metres)
+			Tooltip: How wide the floating hotbar, map and inventory panel is.
+		}
+
+		PanelDistance: {
+			Label: Interface distance (metres)
+			Tooltip: How far away the floating panel sits. Further away also looks smaller.
+		}
+
+		SwingToAttack: {
+			Label: Swing to attack
+			Tooltip: Swing your arm to use swords, pickaxes and axes. The trigger always works too.
+		}
+
+		ShowArmsToOthers: {
+			Label: Show my arms and head to other players
+			Tooltip: In multiplayer, other players who also have this mod see your arms move where your hands are and your head turn where you look. The server needs this mod too. Everyone else sees the usual arms.
+		}
+
+		HeatShimmer: {
+			Label: Underworld heat wobble (%)
+			Tooltip: How strongly the air wobbles in the Underworld while you're in VR. 100 is what the game draws on a flat screen. 0 turns it off.
+		}
+
+		MirrorDistance: {
+			Label: Mirror distance (blocks)
+			Tooltip: How close you have to be for a mirror to show anything. 0 turns reflections off.
+		}
+
+		MirrorSharpness: {
+			Label: Mirror sharpness
+			Tooltip: The height of the picture in a mirror, in pixels. Lower it if mirrors make the game stutter.
+		}
+
+		SwordShotsFollowHead: {
+			Label: Sword shots go where you look
+			Tooltip: Slashes and projectiles from swung swords fly towards the crosshair in the middle of your view. Holding the trigger still aims with your hand.
+		}
+
+		PullBackBows: {
+			Label: Bows must be pulled back
+			Tooltip: Turn off to also shoot by just holding the trigger. Pulled shots hit harder.
+		}
+
+		HitsPerSwing: {
+			Label: Hits per swing
+			Tooltip: How many times each swing of a pickaxe, axe or hammer strikes the block it lands on.
+		}
+
+		SmoothTurning: {
+			Label: Smooth turning
+			Tooltip: Turn smoothly instead of in steps. More likely to make you feel sick.
+		}
+
+		TurnDegrees: {
+			Label: Turn step (degrees)
+			Tooltip: How far each flick of the right stick turns you.
+		}
+
+		TurnOffHeadBob: {
+			Label: Turn off head bob
+			Tooltip: Recommended. Head bob causes motion sickness in VR.
+		}
+	}
+}
