@@ -1,18 +1,25 @@
-# 3D Terraria VR
+# 3D Terraria VR (Alpha)
+
+> [!WARNING]
+> **This mod is in alpha.** Expect bugs, unfinished parts and changes between versions. Back up any world or character you care about first.
 
 Play [3D Terraria](https://steamcommunity.com/sharedfiles/filedetails/?id=3856027527) in a VR headset, using your own hands to aim, swing and mine. Free and open source.
 
 ## Download
 
-**[VoxelVR.tmod](../../raw/HEAD/Download/VoxelVR.tmod)** (version 0.9.1)
+**[Terraria3DVR.tmod](../../raw/HEAD/Download/Terraria3DVR.tmod)** (version 0.9.2, alpha)
 
-You need Terraria, tModLoader, the [3D Terraria mod](https://steamcommunity.com/sharedfiles/filedetails/?id=3856027527), SteamVR and a headset. It is an early version, so expect some rough edges.
+This one file is the whole mod. Put it in your Mods folder and it works, with nothing to build or unzip. Older versions are under [Releases](../../releases).
+
+You need Terraria, tModLoader, the [3D Terraria mod](https://steamcommunity.com/sharedfiles/filedetails/?id=3856027527), SteamVR and a headset.
 
 ## Install
 
 1. Close Terraria.
-2. Put `VoxelVR.tmod` in `Documents\My Games\Terraria\tModLoader\Mods`.
+2. Put `Terraria3DVR.tmod` in `Documents\My Games\Terraria\tModLoader\Mods`.
 3. Start tModLoader, open **Workshop > Manage Mods**, turn it on and reload.
+
+If you had this mod as `VoxelVR.tmod`, delete that file first. It is the same mod under its old name.
 
 ## Play
 
@@ -45,10 +52,6 @@ These are the defaults for Quest and other Oculus Touch controllers. You can cha
 Look under **Mod Configuration** for turning, resolution, how big the world feels, the floating interface, bows and mirrors. If VR stutters, lower **Headset resolution** first.
 
 In multiplayer, other players with this mod see your arms and head move. The server needs it too for that.
-
-## Build it yourself
-
-Copy the `VoxelVR` folder into tModLoader's `ModSources` folder and build it from **Workshop > Develop Mods**. It needs the 3D Terraria mod installed.
 
 ## Something went wrong?
 
