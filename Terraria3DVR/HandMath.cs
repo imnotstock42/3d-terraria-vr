@@ -8,6 +8,7 @@ namespace Terraria3DVR;
 public static class HandMath
 {
 	public const float SwingSpeed = 2.4f;  // metres a second at the tip: faster than waving about, slower than a proper swing
+	public const float StabSpeed = 1.3f;   // and for a spear, pushed the way it points
 	private const float Blade = 0.5f;      // metres from the hand to the part that hits
 
 	// The hand in the game: which way it's turned, and where it is from the player's eyes, in blocks.
@@ -19,6 +20,9 @@ public static class HandMath
 			+ Vector3.TransformNormal(hand.Translation - head.Translation, body) * blocksPerMetre;
 		return place;
 	}
+
+	// How fast a spear is being pushed the way it points, in metres a second.
+	public static float PushSpeed(in TrackedHand hand) => Vector3.Dot(hand.Velocity, Vector3.Normalize(hand.Place.Forward));
 
 	public static float TipSpeed(in TrackedHand hand)
 		=> TipVelocity(hand).Length();
@@ -95,6 +99,18 @@ public static class HandMath
 		Matrix turn = new(x.X, x.Y, x.Z, 0f, y.X, y.Y, y.Z, 0f, z.X, z.Y, z.Z, 0f, 0f, 0f, 0f, 1f);
 		return Matrix.CreateTranslation(-grip) * Matrix.CreateScale(size) * turn * Matrix.CreateTranslation(0f, 0f, HandBack * blocksPerMetre);
 	}
+
+	// A spear, drawn corner to corner with its point at the top right. Held part way up the shaft.
+	public static Matrix HoldSpear(int wide, int tall, float blocksPerMetre)
+	{
+		float pixels = MathF.Max(MathF.Max(wide, tall), 28f);
+		Vector3 grip = new((SpearGrip - 0.5f) * wide / pixels, (SpearGrip - 0.5f) * tall / pixels, 0f);
+		Vector3 x = Vector3.Normalize(new Vector3(0f, -1f, -1f)), y = Vector3.Normalize(new Vector3(0f, 1f, -1f)), z = Vector3.Cross(x, y);
+		Matrix turn = new(x.X, x.Y, x.Z, 0f, y.X, y.Y, y.Z, 0f, z.X, z.Y, z.Z, 0f, 0f, 0f, 0f, 1f);
+		return Matrix.CreateTranslation(-grip) * Matrix.CreateScale(Math.Clamp(pixels / 16f * 0.8f, 1.6f, 3f)) * turn * Matrix.CreateTranslation(0f, 0f, HandBack * blocksPerMetre);
+	}
+
+	private const float SpearGrip = 0.38f;
 
 	private const float SwungGrip = 0.05f;
 

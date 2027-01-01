@@ -91,6 +91,7 @@ public sealed class Mirrors : ModSystem
 	public override void Unload()
 	{
 		_ready = Drawing = _asked = false;
+		_ahead = null;
 		_key = null;
 		_behind = null;
 		_fault = null;
@@ -351,20 +352,39 @@ public sealed class Mirrors : ModSystem
 		_asked = false;
 		Drawing = true;
 		bool upside = view.Upside;
+		object ahead = _ahead?.GetValue(null);
 		try
 		{
 			view.Upside = false;
+			_ahead?.SetValue(null, null);
 			orig(self, world, ref view);
 		}
 		finally
 		{
 			view.Upside = upside;
 			Drawing = false;
+			if (ahead != null)
+				_ahead.SetValue(null, ahead);
 		}
 		if (_fault(self) is { } fault)
 			Fail(fault);
 		else
 			_picture = _behind(self);
+	}
+
+	// VoxelBoost starts looking for the land in view, on another core, at the first sky it sees. A mirror's sky comes first,
+	// and would use that up for nothing. So it isn't told of a picture until the mirror is done.
+	private static FieldInfo _ahead;
+
+	public override void PostSetupContent()
+	{
+		_ahead = null;
+		if (Main.dedServ || !ModLoader.TryGetMod("VoxelBoost", out Mod boost))
+			return;
+		FieldInfo field = boost.Code?.GetType("VoxelBoost.SightHelper")?.GetField("_drawing", Any);
+		if (field is { IsStatic: true } && field.FieldType == typeof(VoxelRenderer))
+			_ahead = field;
+		Mod.Logger.Info($"VoxelBoost {boost.Version} found{(_ahead == null ? ", but it has changed: mirrors may slow it down" : "")}");
 	}
 
 	private static void Fail(Exception fault)

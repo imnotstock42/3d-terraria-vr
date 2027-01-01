@@ -82,7 +82,7 @@ public static class CameraEdits
 		}
 	}
 
-	private static void After(ILCursor cursor, Type type, string method)
+	public static void After(ILCursor cursor, Type type, string method)
 	{
 		if (!cursor.TryGotoNext(MoveType.After, i => i.MatchCallOrCallvirt(type, method)))
 			throw new MissingMethodException(Changed + $" ({type.Name}.{method})");

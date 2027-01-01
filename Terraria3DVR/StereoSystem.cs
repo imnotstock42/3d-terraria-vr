@@ -95,6 +95,7 @@ public sealed class StereoSystem : ModSystem
 			headset?.Dispose();
 			eyes?.Dispose();
 			_interface.Dispose();
+			FramePace.Restore(Main.instance.GraphicsDevice);
 		}
 		if (Program.IsMainThread)
 			Release(); // waiting for ourselves would never end
@@ -143,8 +144,7 @@ public sealed class StereoSystem : ModSystem
 
 		try
 		{
-			if (!NativeTextures.UsesDirect3D11(Main.instance.GraphicsDevice))
-				throw new HeadsetException("Terraria isn't using Direct3D 11, which the headset needs.");
+			PictureHandover.Find(Main.instance.GraphicsDevice);
 			Unpack("Input/bindings_oculus_touch.json");
 			_headset = new Headset(Unpack("Native/openvr_api.dll"), Unpack("Input/actions.json"));
 			Hands.Start(_headset.Controllers);
@@ -152,7 +152,8 @@ public sealed class StereoSystem : ModSystem
 			_turned = 0f;
 			_submitFaultSaid = _panelFaultSaid = false;
 			Mode = wanted;
-			_mod.Logger.Info($"Headset on: {_headset.Name}, {_headset.EyeWidth}x{_headset.EyeHeight} per eye, lenses {_headset.Lens[0]} {_headset.Lens[1]}, eyes {_headset.EyeToHead[0].Translation} {_headset.EyeToHead[1].Translation}");
+			FramePace.Clear();
+			_mod.Logger.Info($"Headset on: {_headset.Name}, {PictureHandover.Kind}, {_headset.EyeWidth}x{_headset.EyeHeight} per eye, lenses {_headset.Lens[0]} {_headset.Lens[1]}, eyes {_headset.EyeToHead[0].Translation} {_headset.EyeToHead[1].Translation}");
 			Main.NewText($"VR on: {_headset.Name}. Type /vr recentre to reset the view.", Good);
 			if (_headset.ControlsFault != null)
 			{
@@ -168,12 +169,21 @@ public sealed class StereoSystem : ModSystem
 		}
 	}
 
-	public static void Recentre()
+	public static (string[] Names, Matrix[] Places) Trackers() => _headset?.Trackers() ?? (System.Array.Empty<string>(), System.Array.Empty<Matrix>());
+
+	public static void Recentre(bool quiet = false)
 	{
 		_centred = false;
 		_headset?.Panel.Place.Reset();
-		if (Mode == StereoMode.Headset)
+		if (Mode == StereoMode.Headset && !quiet)
 			Main.NewText("View centred");
+	}
+
+	public static void Speed()
+	{
+		string report = Mode == StereoMode.Headset && _headset != null ? FramePace.Report(_headset) : "Turn VR on first, with /vr.";
+		_mod.Logger.Info("Speed: " + report);
+		Main.NewText(report);
 	}
 
 	private static void StopHeadset()
@@ -262,7 +272,7 @@ public sealed class StereoSystem : ModSystem
 
 		Vector3 head = headset ? view.Eye + HeadMath.Lean(_headset.Head, _centre, bodyYaw, blocksPerMetre) : view.Eye;
 		Vector3 aimed = handAim ?? AimPoint(world, head, middle.LookDirection);
-		bool crosshair = !Main.hideUI && !(headset && MenuOpen);
+		bool crosshair = !Main.hideUI && !(headset && MenuOpen), hooks = crosshair && headset && Tweaks.HookReaches(game, aimed, game.Player.LookDirection);
 		Vector3 right = EyeMath.Right(middle.LookDirection, middle.Upside);
 		Vector3 playerEye = view.Eye;
 		_look = headset ? middle.LookDirection : null;
@@ -306,7 +316,7 @@ public sealed class StereoSystem : ModSystem
 				{
 					afterPresent?.Invoke(batch, from);
 					if (crosshair)
-						DrawCrosshair(batch, self.ViewProjection, aimed - from, width, height);
+						DrawCrosshair(batch, self.ViewProjection, aimed - from, width, height, hooks);
 				});
 			});
 		}
@@ -394,10 +404,36 @@ public sealed class StereoSystem : ModSystem
 	{
 		if (Mode != StereoMode.Headset)
 		{
+			FramePace.Restore(self.GraphicsDevice);
+			Tweaks.Sleep(false);
 			orig(self, gameTime);
 			return;
 		}
 
+		FramePace.Free(self.GraphicsDevice);
+		Tweaks.Sleep(true);
+		FramePace.FrameStarts();
+		StepInside();
+		try
+		{
+			HeadsetFrame(orig, self, gameTime);
+		}
+		finally
+		{
+			FramePace.FrameEnds();
+		}
+	}
+
+	// A camera behind you would be steered by your hand, which is sickening. Mirrors are for seeing yourself.
+	private static void StepInside()
+	{
+		VoxelGame game = VoxelSystem.Game;
+		for (int i = 0; i < 4 && game != null && !Main.gameMenu && game.Camera != VoxelGame.CameraMode.FirstPerson; i++)
+			game.CycleCamera();
+	}
+
+	private static void HeadsetFrame(On_Main.orig_DoDraw orig, Main self, GameTime gameTime)
+	{
 		GraphicsDevice device = self.GraphicsDevice;
 		VoxelConfig game = ModContent.GetInstance<VoxelConfig>();
 		bool crosshair = game.ShowCrosshair;
@@ -445,7 +481,16 @@ public sealed class StereoSystem : ModSystem
 		if (picture == null)
 			return;
 		VRConfig config = ModContent.GetInstance<VRConfig>();
-		EVROverlayError error = _headset.Panel.Show(NativeTextures.Direct3DTexture(picture), solid, config.PanelDistance, config.PanelWidth);
+		EVROverlayError error;
+		try
+		{
+			PictureHandover.Begin(picture);
+			error = _headset.Panel.Show(PictureHandover.Of(picture, 0), solid, config.PanelDistance, config.PanelWidth);
+		}
+		finally
+		{
+			PictureHandover.End();
+		}
 		if (error == EVROverlayError.None || _panelFaultSaid)
 			return;
 		_panelFaultSaid = true;
@@ -455,14 +500,22 @@ public sealed class StereoSystem : ModSystem
 
 	private static void SendToHeadset(Texture2D both = null)
 	{
-		for (int side = 0; side < 2; side++)
+		try
 		{
-			EVRCompositorError error = _headset.Show(side, NativeTextures.Direct3DTexture(both ?? _eyes[side]));
-			if (error is EVRCompositorError.None or EVRCompositorError.DoNotHaveFocus or EVRCompositorError.AlreadySubmitted || _submitFaultSaid)
-				continue;
-			_submitFaultSaid = true;
-			_mod.Logger.Error($"SteamVR refused the {(side == 0 ? "left" : "right")} picture: {error}");
-			Main.NewText($"SteamVR refused the picture ({error}).", Bad);
+			PictureHandover.Begin(both ?? _eyes[0], both ?? _eyes[1]);
+			for (int side = 0; side < 2; side++)
+			{
+				EVRCompositorError error = _headset.Show(side, PictureHandover.Of(both ?? _eyes[side], side));
+				if (error is EVRCompositorError.None or EVRCompositorError.DoNotHaveFocus or EVRCompositorError.AlreadySubmitted || _submitFaultSaid)
+					continue;
+				_submitFaultSaid = true;
+				_mod.Logger.Error($"SteamVR refused the {(side == 0 ? "left" : "right")} picture: {error}");
+				Main.NewText($"SteamVR refused the picture ({error}).", Bad);
+			}
+		}
+		finally
+		{
+			PictureHandover.End();
 		}
 	}
 
@@ -475,7 +528,7 @@ public sealed class StereoSystem : ModSystem
 	}
 
 	// Drawn at the depth of what it's pointing at. A flat one in the middle would look double.
-	private static void DrawCrosshair(SpriteBatch batch, Matrix viewProjection, Vector3 at, int width, int height)
+	private static void DrawCrosshair(SpriteBatch batch, Matrix viewProjection, Vector3 at, int width, int height, bool hooks)
 	{
 		Vector4 clip = Vector4.Transform(new Vector4(at, 1f), viewProjection);
 		if (clip.W < 0.05f)
@@ -486,6 +539,16 @@ public sealed class StereoSystem : ModSystem
 		Rectangle one = new(0, 0, 1, 1);
 		Bar(arm + thick, thick * 2, Color.Black * 0.6f);
 		Bar(arm, thick, Color.White);
+		if (hooks) // a hook thrown now would catch
+		{
+			int off = arm * 2, leg = Math.Max(3, arm * 2 / 3);
+			foreach ((int right, int down) in new[] { (-1, -1), (1, -1), (-1, 1), (1, 1) })
+			{
+				int cornerX = x + right * off, cornerY = y + down * off;
+				batch.Draw(pixel, new Rectangle(right > 0 ? cornerX - leg : cornerX, cornerY - thick, leg, thick * 2), one, Color.White * 0.8f);
+				batch.Draw(pixel, new Rectangle(cornerX - thick, down > 0 ? cornerY - leg : cornerY, thick * 2, leg), one, Color.White * 0.8f);
+			}
+		}
 
 		void Bar(int reach, int half, Color colour)
 		{

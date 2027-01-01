@@ -6,7 +6,7 @@ public sealed class VRCommand : ModCommand
 {
 	public override CommandType Type => CommandType.Chat;
 	public override string Command => "vr";
-	public override string Usage => "/vr, /vr monitor, /vr recentre, /vr mirror";
+	public override string Usage => "/vr, /vr monitor, /vr recentre, /vr mirror, /vr speed";
 	public override string Description => "Turn the headset on or off, show both eyes on the monitor, or reset the view";
 
 	public override void Action(CommandCaller caller, string input, string[] args)
@@ -26,6 +26,9 @@ public sealed class VRCommand : ModCommand
 				break;
 			case "mirror":
 				Mirrors.Toggle(ahead: false);
+				break;
+			case "speed":
+				StereoSystem.Speed();
 				break;
 			default:
 				caller.Reply(Usage);

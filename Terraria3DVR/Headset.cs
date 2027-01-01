@@ -37,6 +37,7 @@ public sealed class Headset : IDisposable
 		if (!OpenVR.IsRuntimeInstalled())
 			throw new HeadsetException("SteamVR isn't installed.");
 
+		PictureHandover.BeforeSteamVR();
 		EVRInitError error = EVRInitError.None;
 		OpenVR.Init(ref error, EVRApplicationType.VRApplication_Scene);
 		if (error != EVRInitError.None)
@@ -46,6 +47,12 @@ public sealed class Headset : IDisposable
 		{
 			OpenVR.Shutdown();
 			throw new HeadsetException("SteamVR started, but its display part didn't answer.");
+		}
+		string trouble = PictureHandover.Trouble();
+		if (trouble != null)
+		{
+			OpenVR.Shutdown();
+			throw new HeadsetException(trouble);
 		}
 
 		uint width = 0, height = 0;
@@ -116,7 +123,10 @@ public sealed class Headset : IDisposable
 			}
 		}
 
+		PictureHandover.Wait();
+		double started = FramePace.WaitStarts();
 		EVRCompositorError error = OpenVR.Compositor.WaitGetPoses(_poses, _later);
+		FramePace.WaitEnds(started);
 		TrackedDevicePose_t head = _poses[OpenVR.k_unTrackedDeviceIndex_Hmd];
 		Tracked = error == EVRCompositorError.None && head.bPoseIsValid;
 		if (Tracked) // otherwise hold still where it last was
@@ -124,23 +134,50 @@ public sealed class Headset : IDisposable
 		Controllers?.Update();
 	}
 
-	public EVRCompositorError Show(int side, IntPtr texture)
+	public EVRCompositorError Show(int side, Texture_t picture)
 	{
-		Texture_t picture = new() { handle = texture, eType = ETextureType.DirectX, eColorSpace = EColorSpace.Gamma };
 		VRTextureBounds_t whole = new() { uMin = 0f, vMin = 0f, uMax = 1f, vMax = 1f };
 		return OpenVR.Compositor.Submit((EVREye)side, ref picture, ref whole, EVRSubmitFlags.Submit_Default);
 	}
 
-	private static string Text(ETrackedDeviceProperty property)
+	// The headset's refresh rate, and how long the graphics card spent on a recent frame.
+	public (float Rate, float GpuMs) Speed()
+	{
+		ETrackedPropertyError error = ETrackedPropertyError.TrackedProp_Success;
+		float rate = OpenVR.System.GetFloatTrackedDeviceProperty(OpenVR.k_unTrackedDeviceIndex_Hmd, ETrackedDeviceProperty.Prop_DisplayFrequency_Float, ref error);
+		Compositor_FrameTiming timing = new() { m_nSize = (uint)Marshal.SizeOf<Compositor_FrameTiming>() };
+		bool known = OpenVR.Compositor.GetFrameTiming(ref timing, 1);
+		return (rate > 0 ? rate : 90f, known ? timing.m_flTotalRenderGpuMs : 0f);
+	}
+
+	// Trackers worn on the body: their serial numbers, and where they are in the room, in metres.
+	public (string[] Names, Matrix[] Places) Trackers()
+	{
+		System.Collections.Generic.List<string> names = new();
+		System.Collections.Generic.List<Matrix> places = new();
+		for (uint i = 1; i < _poses.Length; i++)
+		{
+			if (!_poses[i].bDeviceIsConnected || !_poses[i].bPoseIsValid || OpenVR.System.GetTrackedDeviceClass(i) != ETrackedDeviceClass.GenericTracker)
+				continue;
+			names.Add(_serials[i] ??= Text(ETrackedDeviceProperty.Prop_SerialNumber_String, i));
+			places.Add(HeadMath.ToXna(_poses[i].mDeviceToAbsoluteTracking));
+		}
+		return (names.ToArray(), places.ToArray());
+	}
+
+	private readonly string[] _serials = new string[OpenVR.k_unMaxTrackedDeviceCount];
+
+	private static string Text(ETrackedDeviceProperty property, uint device = OpenVR.k_unTrackedDeviceIndex_Hmd)
 	{
 		ETrackedPropertyError error = ETrackedPropertyError.TrackedProp_Success;
 		System.Text.StringBuilder text = new(256);
-		OpenVR.System.GetStringTrackedDeviceProperty(OpenVR.k_unTrackedDeviceIndex_Hmd, property, text, 256, ref error);
+		OpenVR.System.GetStringTrackedDeviceProperty(device, property, text, 256, ref error);
 		return text.ToString();
 	}
 
 	public void Dispose()
 	{
+		PictureHandover.Wait();
 		Panel.Dispose();
 		OpenVR.Shutdown();
 	}
@@ -149,50 +186,4 @@ public sealed class Headset : IDisposable
 public sealed class HeadsetException : Exception
 {
 	public HeadsetException(string message) : base(message) { }
-}
-
-// Reaching the Direct3D texture inside a Terraria one.
-public static class NativeTextures
-{
-	private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
-	private const int Direct3D11 = 2;
-
-	private static readonly FieldInfo TextureField = typeof(Texture).GetField("texture", Hidden);
-	private static readonly FieldInfo DeviceField = typeof(GraphicsDevice).GetField("GLDevice", Hidden);
-
-	[DllImport("kernel32", CharSet = CharSet.Unicode, ExactSpelling = true)]
-	private static extern IntPtr GetModuleHandleW(string name);
-
-	[UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-	private delegate void GetSysRenderer(IntPtr device, IntPtr renderer);
-
-	// Only Direct3D 11 is laid out the way Direct3DTexture reads it, so ask before touching anything.
-	public static bool UsesDirect3D11(GraphicsDevice device)
-	{
-		if (!OperatingSystem.IsWindows() || TextureField == null || DeviceField == null)
-			return false;
-		IntPtr fna3d = GetModuleHandleW("FNA3D.dll");
-		if (fna3d == IntPtr.Zero || !NativeLibrary.TryGetExport(fna3d, "FNA3D_GetSysRendererEXT", out IntPtr ask))
-			return false;
-
-		IntPtr answer = Marshal.AllocHGlobal(128);
-		try
-		{
-			Marshal.Copy(new byte[128], 0, answer, 128);
-			Marshal.WriteInt32(answer, 4, -1);
-			Marshal.GetDelegateForFunctionPointer<GetSysRenderer>(ask)((IntPtr)DeviceField.GetValue(device), answer);
-			return Marshal.ReadInt32(answer, 4) == Direct3D11;
-		}
-		finally
-		{
-			Marshal.FreeHGlobal(answer);
-		}
-	}
-
-	// FNA3D's D3D11Texture starts with its ID3D11Resource pointer.
-	public static IntPtr Direct3DTexture(Texture2D texture)
-	{
-		IntPtr inner = (IntPtr)TextureField.GetValue(texture);
-		return inner == IntPtr.Zero ? IntPtr.Zero : Marshal.ReadIntPtr(inner);
-	}
 }

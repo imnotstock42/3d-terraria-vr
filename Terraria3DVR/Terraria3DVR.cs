@@ -52,6 +52,13 @@ public sealed class Terraria3DVR : Mod
 			case "Buzz" when args.Length > 1 && args[1] is int which and (0 or 1):
 				Hands.Buzz(which);
 				return true;
+			// The serial numbers of the trackers worn on the body as string[], and where they are in the room in metres as Matrix[].
+			case "Trackers":
+				(string[] names, Microsoft.Xna.Framework.Matrix[] places) = StereoSystem.Trackers();
+				return new object[] { names, places };
+			case "Recentre":
+				StereoSystem.Recentre(quiet: true);
+				return true;
 			default:
 				return null;
 		}

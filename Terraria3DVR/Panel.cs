@@ -101,7 +101,7 @@ public sealed class Panel : IDisposable
 	}
 
 	// solid: the picture covers everything behind it, like the full map.
-	public EVROverlayError Show(IntPtr texture, bool solid, float distance, float width)
+	public EVROverlayError Show(Texture_t picture, bool solid, float distance, float width)
 	{
 		if (_solid != solid)
 		{
@@ -113,7 +113,6 @@ public sealed class Panel : IDisposable
 		OpenVR.Overlay.SetOverlayWidthInMeters(_handle, width);
 		OpenVR.Overlay.SetOverlayTransformAbsolute(_handle, ETrackingUniverseOrigin.TrackingUniverseStanding, ref place);
 
-		Texture_t picture = new() { handle = texture, eType = ETextureType.DirectX, eColorSpace = EColorSpace.Gamma };
 		EVROverlayError error = OpenVR.Overlay.SetOverlayTexture(_handle, ref picture);
 		if (!_shown && error == EVROverlayError.None)
 		{

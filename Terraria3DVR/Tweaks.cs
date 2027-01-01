@@ -6,6 +6,8 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.ModLoader;
+using TerraVoxel.Core;
+using TerraVoxel.Physics;
 
 namespace Terraria3DVR;
 
@@ -26,6 +28,13 @@ public sealed class Tweaks : ModSystem
 
 	private static readonly List<FieldInfo> Rests = new(); // switches that turn its flat-screen drawing off
 	private static readonly List<bool> Were = new();
+	private static readonly List<FieldInfo> Sleeps = new(); // the same, for what it also works out between pictures
+	private static readonly List<bool> Awake = new();
+	private static bool _asleep;
+	private delegate bool Catches(byte block, float far, in HookKind kind);
+	private static Catches _catches;
+	private static FieldInfo _shownRange;
+	private static object _settings;
 	private static readonly List<object> SeenHooks = new();
 	private static readonly Dictionary<int, Grip> Grips = new();
 
@@ -64,6 +73,10 @@ public sealed class Tweaks : ModSystem
 		}
 
 		Try("screen effects", () => LinkRests(Class));
+		Try("swings", () => LinkSleeps(Class));
+		if (other.Code.GetType("ThreeDTweaks.Stab") != null)
+			Try("spears and flails", () => LinkThrusts(Class));
+		Try("hook range", () => LinkRange(Class, other));
 		Try("arms", () => LinkArms(Class));
 		Try("gun kick and flash", () => LinkGuns(Class));
 		Try("grappling hooks", () => LinkHooks(Class));
@@ -74,6 +87,11 @@ public sealed class Tweaks : ModSystem
 
 	private static void Forget()
 	{
+		Sleep(false);
+		Sleeps.Clear();
+		_catches = null;
+		_settings = null;
+		_shownRange = null;
 		Rests.Clear();
 		Were.Clear();
 		SeenHooks.Clear();
@@ -96,6 +114,72 @@ public sealed class Tweaks : ModSystem
 			if (rest?.FieldType != typeof(bool))
 				throw new MissingFieldException(type + "." + field);
 			Rests.Add(rest);
+		}
+	}
+
+	// It also works things out between pictures for hands on a flat camera: the fist a hook is thrown from, the sparks
+	// along a swing, and the way a glowing slash lies. Those rest all the time you're in VR.
+	public static void LinkSleeps(Func<string, Type> from)
+	{
+		foreach ((string type, string field) in new[] { ("Hand", "s_failed"), ("Swing", "s_offArc"), ("Swing", "Sweepless") })
+		{
+			FieldInfo sleep = from(type).GetField(field, Any);
+			if (sleep?.FieldType != typeof(bool))
+				throw new MissingFieldException(type + "." + field);
+			Sleeps.Add(sleep);
+		}
+	}
+
+	// From 2.8 it takes spears and shortswords into its own flat hands. In VR they're in yours. Its flails may stay:
+	// those are solid, and hang from wherever the game says your hand is.
+	public static void LinkThrusts(Func<string, Type> from)
+		=> MonoModHooks.Add(from("Stab").GetMethod("Thrusts", Any, new[] { typeof(Item) }) ?? throw new MissingMethodException("Stab.Thrusts"), OnThrusts);
+
+	public static bool OnThrusts(Func<Item, bool> orig, Item item) => !_asleep && orig(item);
+
+	// Its marks round the crosshair when a hook would catch. Each eye has a crosshair of its own, so they're drawn there.
+	public static void LinkRange(Func<string, Type> from, Mod other)
+	{
+		MethodInfo catches = from("Hooks").GetMethod("Catches", Any) ?? throw new MissingMethodException("Hooks.Catches");
+		_shownRange = from("CameraConfig").GetField("CrosshairShowsHookRange", Any) ?? throw new MissingFieldException("CrosshairShowsHookRange");
+		_settings = other.GetConfig("CameraConfig") ?? throw new MissingMemberException("its settings");
+		_catches = catches.CreateDelegate<Catches>();
+	}
+
+	public static bool HookReaches(VoxelGame game, Vector3 aimed, Vector3 way)
+	{
+		if (_catches == null || !(bool)_shownRange.GetValue(_settings) || Main.LocalPlayer.dead)
+			return false;
+		try
+		{
+			Item item = Main.LocalPlayer.QuickGrapple_GetItemToUse();
+			if (item == null || item.IsAir)
+				return false;
+			HookKind kind = HookKind.Of(item.shoot, item.shootSpeed);
+			Vector3 inside = aimed + way * 0.05f;
+			byte block = game.World.GetBlock((int)MathF.Floor(inside.X), (int)MathF.Floor(inside.Y), (int)MathF.Floor(inside.Z));
+			return _catches(block, Vector3.Distance(aimed, game.Player.Position + new Vector3(0f, 1.35f, 0f)), in kind);
+		}
+		catch (Exception fault)
+		{
+			_catches = null;
+			_mod?.Logger.Warn("The hook range from 3D Tweaks can't be used: " + fault);
+			return false;
+		}
+	}
+
+	public static void Sleep(bool vr)
+	{
+		if (_asleep == vr)
+			return;
+		_asleep = vr;
+		if (vr)
+			Awake.Clear();
+		for (int i = 0; i < Sleeps.Count; i++)
+		{
+			if (vr)
+				Awake.Add((bool)Sleeps[i].GetValue(null));
+			Sleeps[i].SetValue(null, vr || Awake[i]);
 		}
 	}
 

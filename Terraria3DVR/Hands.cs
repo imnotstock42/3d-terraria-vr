@@ -186,7 +186,7 @@ public sealed class Hands : ModSystem
 		}
 		else if (Tool.Striking)
 			aimed = Tool.Spot;
-		else if (_swinging)
+		else if (_swinging && !Stabs.Spear(item))
 			aimed = from + way * (0.45f * _blocksPerMetre); // a sword goes where the blade is
 		else
 			aimed = from + way * MathF.Max(Along(game, from, way), 0.4f);
@@ -293,8 +293,9 @@ public sealed class Hands : ModSystem
 		_swingLeft -= _seconds;
 		TrackedHand hand = _controllers.Hands[Right];
 		float speed = HandMath.TipSpeed(hand);
+		bool spear = Stabs.Spear(item) && !Stabs.Lance(item);
 		bool tool = item is { IsAir: false } && (item.pick > 0 || item.axe > 0 || item.hammer > 0);
-		if (!_swingAllowed || _menu || !Swings(item) || Main.LocalPlayer.dead)
+		if (!_swingAllowed || _menu || !(spear || Swings(item)) || Main.LocalPlayer.dead)
 		{
 			Tool.Reset();
 			_swingLeft = 0f;
@@ -315,7 +316,7 @@ public sealed class Hands : ModSystem
 		}
 
 		Tool.Reset();
-		if (speed > HandMath.SwingSpeed)
+		if (spear ? HandMath.PushSpeed(hand) > HandMath.StabSpeed : speed > HandMath.SwingSpeed)
 			_swingLeft = 0.15f; // long enough for the game to notice
 		_swinging = _swingLeft > 0f;
 		return false;
@@ -370,6 +371,14 @@ public sealed class Hands : ModSystem
 
 	// Which way the blade hits things, when its shots are going somewhere else.
 	public static Vector3 BladeWay(Vector3 usual) => Active && _blade is { } blade ? blade : usual;
+
+	// Where the blade in the hand is and which way it points.
+	public static bool Blade(out Vector3 hand, out Vector3 way)
+	{
+		hand = _from;
+		way = _way;
+		return Active && _aiming;
+	}
 
 	private static bool Swings(Item item)
 	{
@@ -528,6 +537,7 @@ public sealed class Hands : ModSystem
 		Tweaks.Grip grip = Tweaks.GripOf(type);
 		return _itemToEye = hold switch
 		{
+			_ when Stabs.Spear(Main.LocalPlayer.HeldItem) && Main.LocalPlayer.HeldItem.type == type => HandMath.HoldSpear(frame.Width, frame.Height, _blocksPerMetre) * Place[Right],
 			HeldHold.Aimed => HandMath.HoldItem(hold, frame.Width, frame.Height, _blocksPerMetre, grip?.Gun) * Tweaks.Kick(_blocksPerMetre) * Place[Right],
 			HeldHold.Bow => HandMath.HoldItem(hold, frame.Width, frame.Height, _blocksPerMetre, grip?.Bow) * (BowInHand ? _bowPlace : Place[Right]),
 			_ => HandMath.HoldItem(hold, frame.Width, frame.Height, _blocksPerMetre) * Place[Right],
